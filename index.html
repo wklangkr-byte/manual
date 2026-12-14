@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>คู่มือสินค้า | Product Manual Center</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f1f4f7;--card:#fff;--ink:#0a1317;--sub:#5d6c7b;--line:#dee3e9;--blue:#0064e0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 Anuphan,sans-serif}
+.wrap{max-width:1180px;margin:auto;padding:16px}
+header{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+h1{font-size:22px;margin:0}h2{font-size:17px;margin:0 0 10px}h3{margin:4px 0;font-size:16px}
+small,.sub{color:var(--sub)}
+button,.btn{font:500 14px Anuphan,sans-serif;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:100px;padding:8px 18px;cursor:pointer;text-decoration:none;display:inline-block}
+.pri{background:var(--blue);border-color:var(--blue);color:#fff}.dark{background:#000;color:#fff}.red{color:#e41e3f}
+:focus-visible{outline:3px solid #0091ff;outline-offset:2px}
+input,select,textarea{font:inherit;width:100%;border:1px solid #ced0d4;border-radius:10px;padding:9px 12px;background:#fff}
+.panel{background:var(--card);border-radius:24px;padding:20px;margin-top:14px}
+.depts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+.dept{border-radius:18px;text-align:left;padding:0;overflow:hidden;background:#fff;border:2px solid transparent}
+.dept b{display:block;background:var(--c);color:#fff;padding:6px 14px}
+.dept span{display:block;padding:8px 14px;font-size:26px;font-weight:700}
+.dept.on{border-color:var(--c)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chips button{padding:4px 14px}.chips .on{background:var(--blue);color:#fff}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:520px;text-align:center}
+th,td{border-bottom:1px solid var(--line);padding:6px;font-weight:500}
+td button{min-width:44px;padding:2px 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px;margin-top:14px}
+.item{background:#fff;border-radius:20px;border-top:5px solid var(--c);padding:16px;display:flex;flex-direction:column;gap:6px}
+.item ul{margin:0;padding-left:18px;font-size:14px}
+.item .act{margin-top:auto;display:flex;gap:8px;flex-wrap:wrap}
+dialog{border:0;border-radius:24px;width:min(960px,96vw);padding:18px;max-height:94vh}
+dialog::backdrop{background:#0a1317aa}
+iframe{width:100%;height:72vh;border:1px solid var(--line);border-radius:12px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px}.full{grid-column:1/-1}
+@media(max-width:600px){.form{grid-template-columns:1fr}}
+</style></head><body>
+<div class="wrap">
+<header>
+ <div><h1>ศูนย์คู่มือสินค้า</h1><small id="status">กำลังโหลด…</small></div>
+ <div><button id="addBtn" class="pri" hidden>+ เพิ่มคู่มือ</button> <button id="adminBtn" class="dark">เข้าสู่ระบบ Admin</button></div>
+</header>
+<div class="panel"><input id="q" type="search" placeholder="ค้นหาชื่อสินค้า รหัสเอกสาร หมวดหมู่ หรือหัวข้อ เช่น อุณหภูมิ" aria-label="ค้นหา">
+<div class="chips" id="cats"></div></div>
+<div class="depts" id="depts"></div>
+<div class="panel"><h2>ตารางแผนก × หัวข้อ</h2><small>กดตัวเลขเพื่อดูคู่มือที่เกี่ยวข้อง</small><div class="scroll" id="matrix"></div></div>
+<h2 style="margin-top:18px" id="count"></h2>
+<div class="grid" id="list"></div>
+</div>
+
+<dialog id="viewer"><h3 id="vTitle"></h3><iframe id="frame" title="เอกสาร"></iframe>
+<p><a id="openDrive" class="btn pri" target="_blank" rel="noopener">เปิดเต็มจอใน Drive</a> <button onclick="viewer.close();frame.src='about:blank'">ปิด</button></p></dialog>
+
+<dialog id="editor"><h2 id="eTitle">คู่มือ</h2>
+<form id="form" class="form">
+ <label class="full"><b>เลือกไฟล์ก่อน ระบบจะกรอกให้ (เลือกได้หลายไฟล์ ไฟล์ละไม่เกิน 30 MB)</b><input id="file" type="file" multiple accept=".pdf,.xlsx,.xls,.jpg,.jpeg,.png"><small id="info"></small></label>
+ <label>แผนก<select name="dept" required></select></label>
+ <label>หมวดหมู่<input name="category" required></label>
+ <label class="full">ชื่อคู่มือ<input name="title" required></label>
+ <label>รหัสเอกสาร<input name="code"></label>
+ <label>ครั้งที่แก้ไข<input name="rev"></label>
+ <label>วันที่บังคับใช้<input name="date" type="date"></label>
+ <label>หัวข้อ (คั่นด้วย ,)<input name="tags"></label>
+ <label class="full">สรุปสำคัญ (บรรทัดละข้อ)<textarea name="summary" rows="4"></textarea></label>
+ <label>หรือวางลิงก์ Google Drive (ไฟล์ใหญ่)<input name="link"></label>
+ <label>ชนิดไฟล์ของลิงก์<select name="type"><option>PDF</option><option>Excel</option><option>JPG</option></select></label>
+ <div class="full"><button class="pri" id="save">บันทึก</button> <button type="button" onclick="editor.close()">ยกเลิก</button></div>
+</form></dialog>
+
+<script>
+// ใส่ URL ของ Apps Script Web App (ลงท้าย /exec) ที่นี่
+const API_URL = "";
+const DEPTS = {FV:["ผักและผลไม้","#31a24c"],BUT:["เนื้อสัตว์","#e41e3f"],FISH:["อาหารทะเล","#0064e0"],BAKERY:["เบเกอรี่","#b7791f"],FROZEN:["แช่แข็ง","#a121ce"]};
+let items = [
+ {id:"1",dept:"FV",category:"ผลไม้ไทย",title:"ขั้นตอนการรับสินค้า สับปะรด",code:"FV-WI-PD-015",rev:"00",date:"2019-07-01",tags:"การรับสินค้า,คุณภาพ,ฉลาก",summary:"ตะกร้าสะอาด ไม่รับของห่อกระดาษหมึกพิมพ์\nกดตรงตาแล้วต้องไม่ยุบ\nผลสม่ำเสมอ จุกเดี่ยว"},
+ {id:"2",dept:"BUT",category:"หมู",title:"การจัดเรียงและตรวจคุณภาพ สะโพกหมู (Pork Ham)",code:"WI-BU-005/017",rev:"00",date:"2026-01-01",tags:"การจัดเรียง,คุณภาพ,อุณหภูมิ",summary:"อุณหภูมิสินค้า 0-4 °C\nเรียงไม่เกิน 2 ชั้น ไม่บังช่องลมเย็น\nพลิกกลับทุก 2-4 ชม. และทำ FIFO\nของเหลือสิ้นวัน ขายลดราคาวันถัดไป"}
+];
+let key = "", F = {dept:"",cat:"",tag:""};
+const $ = id => document.getElementById(id);
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const tagsOf = i => String(i.tags||"").split(",").map(t=>t.trim()).filter(Boolean);
+const chip = (k,v,label) => `<button data-k="${k}" data-v="${esc(v)}" class="${F[k]===v?"on":""}">${esc(label)}</button>`;
+
+function render(){
+ const q = $("q").value.trim().toLowerCase();
+ const shown = items.filter(i => (!F.dept||i.dept===F.dept) && (!F.cat||i.category===F.cat) && (!F.tag||tagsOf(i).includes(F.tag))
+  && [i.title,i.code,i.category,i.tags,i.summary,i.dept,DEPTS[i.dept]?.[0]].join(" ").toLowerCase().includes(q));
+ $("depts").innerHTML = Object.entries(DEPTS).map(([d,[n,c]])=>`<button class="dept ${F.dept===d?"on":""}" style="--c:${c}" data-k="dept" data-v="${d}"><b>${d} ${n}</b><span>${items.filter(i=>i.dept===d).length} <small>เรื่อง</small></span></button>`).join("");
+ const cats = [...new Set(items.filter(i=>!F.dept||i.dept===F.dept).map(i=>i.category))];
+ $("cats").innerHTML = cats.map(c=>chip("cat",c,c)).join("") + (F.dept||F.cat||F.tag||q ? `<button data-k="reset" class="red">ล้างตัวกรอง</button>`:"");
+ const tags = [...new Set(items.flatMap(tagsOf))];
+ $("matrix").innerHTML = `<table><tr><th>แผนก</th>${tags.map(t=>`<th>${chip("tag",t,t)}</th>`).join("")}</tr>`+
+  Object.keys(DEPTS).map(d=>`<tr><th>${d}</th>${tags.map(t=>{const n=items.filter(i=>i.dept===d&&tagsOf(i).includes(t)).length;return `<td>${n?`<button data-d="${d}" data-t="${esc(t)}">${n}</button>`:"–"}</td>`}).join("")}</tr>`).join("")+"</table>";
+ $("count").textContent = shown.length ? `พบ ${shown.length} คู่มือ` : "ไม่พบคู่มือ ลองเปลี่ยนคำค้นหรือล้างตัวกรอง";
+ $("list").innerHTML = shown.map(i=>`<article class="item" style="--c:${DEPTS[i.dept]?.[1]||"#5d6c7b"}">
+  <small>${esc(i.dept)} / ${esc(i.category)}</small><h3>${esc(i.title)}</h3>
+  <small>${esc(i.code)} แก้ไขครั้งที่ ${esc(i.rev)}, บังคับใช้ ${esc(i.date)}</small>
+  <ul>${String(i.summary||"").split("\n").filter(Boolean).map(s=>`<li>${esc(s)}</li>`).join("")}</ul>
+  <div class="chips">${tagsOf(i).map(t=>chip("tag",t,t)).join("")}</div>
+  <div class="act">${i.fileId?`<button class="pri" data-open="${esc(i.id)}">เปิด ${esc(i.type)}</button>`:"<small>ยังไม่ได้แนบไฟล์</small>"}
+  ${key?`<button data-edit="${esc(i.id)}">แก้ไข</button><button class="red" data-del="${esc(i.id)}">ลบ</button>`:""}</div></article>`).join("");
+}
+
+async function api(body){
+ const r = await fetch(API_URL, body ? {method:"POST",body:JSON.stringify({...body,key})} : undefined);
+ const j = await r.json(); if(!j.ok) throw Error(j.error); return j;
+}
+async function load(){
+ if(!API_URL){ $("status").textContent="โหมดตัวอย่าง: ข้อมูลจะไม่ถูกบันทึก"; return render(); }
+ items = []; render();
+ try{ items=(await api()).items; $("status").textContent="ข้อมูลล่าสุดจาก Google Drive"; }
+ catch(e){ $("status").textContent="โหลดข้อมูลไม่สำเร็จ ตรวจสอบ URL และการ Deploy แล้วรีเฟรช"; }
+ render();
+}
+// ---- กรอกอัตโนมัติ ----
+const FIX={"สินค้ำ":"สินค้า","กำร":"การ","รำคำ":"ราคา","ด้ำน":"ด้าน","ล่ำง":"ล่าง","คุณภำพ":"คุณภาพ","ขำย":"ขาย","ถำด":"ถาด","จำก":"จาก","มำ":"มา","ห้ำม":"ห้าม","ตำม":"ตาม","เวลำ":"เวลา","ระหว่ำง":"ระหว่าง","เพรำะ":"เพราะ","โดยกำ":"โดยกา","ขำด":"ขาด","ป้ำย":"ป้าย"};
+function guess(name,text){
+ text=text.replace(/ ([่-๋]?)า/g,"$1ำ").replace(/ ([่-๋])ำ/g,"$1ำ");
+ for(const [a,b] of Object.entries(FIX)) text=text.split(a).join(b);
+ const base=name.replace(/\.\w+$/,""), all=base+"\n"+text, lines=text.split("\n").map(s=>s.trim());
+ const code=(all.match(/[A-Z]{2}(?:-[A-Z]{2,3})*-\d{3}(?:[\/_]\d{3})?/)||[""])[0].replace("_","/");
+ const title=lines.filter(s=>s.startsWith("ขั้นตอน")&&s.length>20).sort((a,b)=>b.length-a.length)[0]
+  || base.replace(code.replace("/","_"),"").replace(/_+/g," ").trim() || base;
+ const d=all.match(/(\d\d)[-\/](\d\d)[-\/](20\d\d)/), s=title+" "+base;
+ const rule=[["FV",/สับปะรด|ผลไม้/,"ผลไม้"],["FV",/ผัก/,"ผัก"],["BUT",/หมู/,"หมู"],["BUT",/ไก่|เป็ด/,"สัตว์ปีก"],["BUT",/เนื้อ|โค/,"เนื้อวัว"],["FISH",/ปลา|กุ้ง|หมึก|หอย/,"อาหารทะเล"],["BAKERY",/ขนมปัง|เค้ก|เบเกอรี/,"เบเกอรี่"],["FROZEN",/แช่แข็ง|frozen/i,"แช่แข็ง"]].find(r=>r[1].test(s));
+ const prefix={FV:"FV",BU:"BUT",FI:"FISH",BK:"BAKERY",FZ:"FROZEN"}[(code.match(/^(?:WI-)?([A-Z]{2})/)||[])[1]];
+ return {code,title,
+  dept:prefix||rule?.[0]||"", category:rule?.[2]||"ทั่วไป",
+  rev:(text.match(/แก้ไข[^0-9]{0,15}(\d\d)/)||[])[1]||"",
+  date:d?`${d[3]}-${d[2]}-${d[1]}`:"",
+  tags:[["การรับสินค้า",/รับสินค้า/],["การจัดเรียง",/จัดเรียง/],["คุณภาพ",/คุณภาพ/],["อุณหภูมิ",/อุณหภูมิ/],["ฉลาก",/ฉลาก/],["ลดราคา",/ลดราคา/]].filter(t=>t[1].test(all)).map(t=>t[0]).join(","),
+  summary:[...new Set(lines.filter(l=>l.length>15&&l.length<120&&/ห้าม|ต้อง|ไม่รับ|อุณหภูมิ|^\d[.-] ?ตรวจ/.test(l)).map(l=>l.replace(/^[\d.*-]+\s*|\s*\*$/g,"")))].slice(0,4).join("\n")};
+}
+async function readText(file){
+ if(/\.pdf$/i.test(file.name)){
+  pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise; let out="";
+  for(let p=1;p<=Math.min(doc.numPages,2);p++) out+=(await(await doc.getPage(p)).getTextContent()).items.map(i=>i.str+(i.hasEOL?"\n":"")).join("")+"\n";
+  return out;
+ }
+ if(/\.xlsx?$/i.test(file.name)){const wb=XLSX.read(await file.arrayBuffer());return XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]]).replace(/,+/g," ")}
+ return "";
+}
+let queue=[], cur=null;
+async function nextFile(){
+ cur=queue.shift(); if(!cur) return;
+ const f=$("form"); f.reset(); $("save").disabled=true;
+ $("info").textContent="กำลังอ่านไฟล์ "+cur.name+" …";
+ let text=""; try{text=await readText(cur)}catch(e){}
+ const g=guess(cur.name,text);
+ const old=g.code&&items.find(i=>i.code===g.code);
+ if(old){f.dataset.id=old.id;f.dataset.fileId=old.fileId||""}
+ for(const [n,v] of Object.entries(g)) if(v) f.elements[n].value=v;
+ if(!g.dept) f.elements.dept.value="";
+ $("info").textContent=cur.name+(old?" : รหัสนี้มีแล้ว การบันทึกจะแทนที่ฉบับเดิม":text.trim()?" : กรอกให้แล้ว กรุณาตรวจก่อนบันทึก":" : อ่านข้อความไม่ได้ กรอกได้จากชื่อไฟล์เท่านั้น")+(queue.length?` (เหลืออีก ${queue.length} ไฟล์)`:"");
+ $("save").disabled=false;
+}
+function edit(i={}){
+ const f=$("form"); queue=[];cur=null;$("info").textContent="";$("save").disabled=false; f.reset(); f.dataset.id=i.id||""; f.dataset.fileId=i.fileId||"";
+ for(const n of ["dept","category","title","code","rev","date","tags","summary","type"]) if(i[n]) f.elements[n].value=i[n];
+ $("eTitle").textContent=i.id?"แก้ไขคู่มือ":"เพิ่มคู่มือ"; $("editor").showModal();
+}
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("button"); if(!b) return;
+ const {k,v,d,t,open,edit:ed,del}=b.dataset, find=id=>items.find(i=>String(i.id)===id);
+ if(k==="reset"){F={dept:"",cat:"",tag:""};$("q").value="";render()}
+ else if(k){F[k]=F[k]===v?"":v; if(k==="dept")F.cat=""; render()}
+ else if(d){F={dept:d,cat:"",tag:t};render();$("count").scrollIntoView({behavior:"smooth"})}
+ else if(open){const i=find(open),id=encodeURIComponent(i.fileId);$("vTitle").textContent=i.title;$("frame").src=`https://drive.google.com/file/d/${id}/preview`;$("openDrive").href=`https://drive.google.com/file/d/${id}/view`;$("viewer").showModal()}
+ else if(ed) edit(find(ed));
+ else if(del && confirm("ลบคู่มือนี้ออกจากระบบ?")){
+  try{ if(API_URL) await api({action:"delete",id:del}); items=items.filter(i=>String(i.id)!==del); render(); }
+  catch(x){alert("ลบไม่สำเร็จ: "+x.message)}
+ }
+});
+$("q").oninput=render;
+$("file").onchange=e=>{queue=[...e.target.files];nextFile()};
+$("addBtn").onclick=()=>edit();
+$("adminBtn").onclick=async()=>{
+ if(key){key=""} else {
+  const k=prompt(API_URL?"รหัส Admin":"โหมดตัวอย่าง: พิมพ์อะไรก็ได้"); if(!k) return; key=k;
+  if(API_URL) try{await api({action:"login"})}catch(x){key="";alert("เข้าสู่ระบบไม่สำเร็จ: "+x.message)}
+ }
+ $("addBtn").hidden=!key; $("adminBtn").textContent=key?"ออกจากระบบ":"เข้าสู่ระบบ Admin"; render();
+};
+$("form").onsubmit=async e=>{
+ e.preventDefault();
+ const f=e.target, item=Object.fromEntries(new FormData(f)), file=cur;
+ item.id=f.dataset.id||String(Date.now());
+ item.fileId=(item.link.match(/[-\w]{25,}/)||[f.dataset.fileId])[0]; delete item.link;
+ if(file && file.size>30*1048576) return alert("ไฟล์เกิน 30 MB: อัปโหลดเข้า Drive แล้ววางลิงก์แทน");
+ $("save").disabled=true; $("save").textContent="กำลังบันทึก…";
+ try{
+  let upload;
+  if(file){
+   item.type=/pdf$/i.test(file.name)?"PDF":/xlsx?$/i.test(file.name)?"Excel":"JPG";
+   if(API_URL){const url=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(file)});
+    upload={name:file.name,mime:file.type,data:url.split(",")[1]};}
+  }
+  const saved=API_URL?(await api({action:"save",item,upload})).item:item;
+  const n=items.findIndex(i=>String(i.id)===saved.id); n<0?items.unshift(saved):items[n]=saved;
+  render();
+  if(queue.length){f.dataset.id="";f.dataset.fileId="";await nextFile();$("save").textContent="บันทึก";return}
+  $("editor").close();
+ }catch(x){alert("บันทึกไม่สำเร็จ: "+x.message)}
+ $("save").disabled=false; $("save").textContent="บันทึก";
+};
+$("form").elements.dept.innerHTML=Object.keys(DEPTS).map(d=>`<option>${d}</option>`).join("");
+$("editor").onclose=()=>{queue=[];cur=null};
+load();
+</script></body></html>
