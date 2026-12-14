@@ -60,7 +60,7 @@ iframe{width:100%;height:72vh;border:1px solid var(--line);border-radius:12px}
 <div class="wrap" id="app" hidden>
 <header>
  <div><h1>ศูนย์คู่มือสินค้า WI Fresh Food</h1><small id="status">กำลังโหลด…</small></div>
- <div><button id="outBtn">ออกจากระบบ</button> <button id="addBtn" class="pri" hidden>+ เพิ่มคู่มือ</button> <button id="adminBtn" class="dark">จัดการข้อมูล (Admin)</button></div>
+ <div><button id="outBtn">ออกจากระบบ</button> <button id="usersBtn" hidden>จัดการผู้ใช้</button> <button id="addBtn" class="pri" hidden>+ เพิ่มคู่มือ</button> <button id="adminBtn" class="dark">จัดการข้อมูล (Admin)</button></div>
 </header>
 <div class="panel"><input id="q" type="search" placeholder="ค้นหาชื่อสินค้า รหัสเอกสาร หมวดหมู่ หรือหัวข้อ เช่น อุณหภูมิ" aria-label="ค้นหา">
 <div class="chips" id="cats"></div></div>
@@ -74,6 +74,15 @@ iframe{width:100%;height:72vh;border:1px solid var(--line);border-radius:12px}
 <p><a id="openDrive" class="btn pri" target="_blank" rel="noopener">เปิดเต็มจอใน Drive</a> <a id="dl" class="btn" target="_blank" rel="noopener">ดาวน์โหลด</a> <button onclick="viewer.close();frame.src='about:blank'">ปิด</button></p></dialog>
 
 <dialog id="more"><h2 id="mTitle"></h2><small id="mMeta"></small><ul class="lines" id="mBody"></ul><button onclick="more.close()">ปิด</button></dialog>
+
+<dialog id="users"><h2>จัดการผู้ใช้</h2>
+<form id="uform" class="form">
+ <label>Username<input id="uName" required maxlength="20" autocomplete="off"></label>
+ <label>Password<input id="uPass" autocomplete="off" placeholder="อย่างน้อย 4 ตัว"></label>
+ <div class="full"><button class="pri" id="uSave">เพิ่มผู้ใช้</button> <button type="button" id="uClear">ล้างฟอร์ม</button> <button type="button" onclick="users.close()">ปิด</button></div>
+</form>
+<p id="uMsg" role="status"></p><input id="uFind" type="search" placeholder="ค้นหาชื่อผู้ใช้" aria-label="ค้นหาผู้ใช้">
+<table style="min-width:0"><tbody id="uRows"></tbody></table></dialog>
 
 <dialog id="editor"><h2 id="eTitle">คู่มือ</h2>
 <form id="form" class="form">
@@ -129,7 +138,7 @@ async function api(body){
 }
 async function load(){
  $("status").textContent="กำลังโหลดจาก Google Drive…";
- try{ items=(await api({action:"list"})).items; $("status").textContent="เชื่อมต่อ Google Drive แล้ว (รุ่น 4)"; }
+ try{ items=(await api({action:"list"})).items; $("status").textContent="เชื่อมต่อ Google Drive แล้ว (รุ่น 5)"; }
  catch(e){ $("status").textContent="โหลดข้อมูลไม่สำเร็จ กรุณารีเฟรช หรือตรวจสอบการ Deploy"; }
  render();
 }
@@ -217,7 +226,7 @@ $("adminBtn").onclick=async()=>{
   const k=prompt("รหัส Admin"); if(!k) return; key=k;
   if(API_URL) try{await api({action:"login"})}catch(x){key="";alert("เข้าสู่ระบบไม่สำเร็จ: "+x.message)}
  }
- $("addBtn").hidden=!key; $("adminBtn").textContent=key?"ปิดโหมด Admin":"จัดการข้อมูล (Admin)"; render();
+ $("addBtn").hidden=$("usersBtn").hidden=!key; $("adminBtn").textContent=key?"ปิดโหมด Admin":"จัดการข้อมูล (Admin)"; render();
 };
 $("form").onsubmit=async e=>{
  e.preventDefault();
@@ -244,6 +253,29 @@ $("form").onsubmit=async e=>{
 };
 $("form").elements.dept.innerHTML=Object.keys(DEPTS).map(d=>`<option>${d}</option>`).join("");
 $("editor").onclose=()=>{queue=[];cur=null};
+let names=[], oldName="";
+function drawUsers(){
+ const q=$("uFind").value.trim().toUpperCase(), list=names.filter(n=>n.includes(q));
+ $("uRows").innerHTML=`<tr><th>Username (${list.length})</th><th>จัดการ</th></tr>`+list.map(n=>`<tr><td>${esc(n)}</td><td><button data-uedit="${esc(n)}">แก้ไข</button> <button class="red" data-udel="${esc(n)}">ลบ</button></td></tr>`).join("");
+}
+function clearUser(){ oldName=""; $("uform").reset(); $("uSave").textContent="เพิ่มผู้ใช้"; }
+async function userCall(body,done){
+ $("uSave").disabled=true; $("uMsg").textContent="กำลังดำเนินการ…";
+ try{ names=(await api(body)).users; drawUsers(); clearUser(); $("uMsg").textContent=done; }
+ catch(x){ $("uMsg").textContent=x.message; }
+ $("uSave").disabled=false;
+}
+$("usersBtn").onclick=()=>{names=[];drawUsers();clearUser();$("users").showModal();userCall({action:"userList"},"")};
+$("uClear").onclick=clearUser; $("uFind").oninput=drawUsers;
+$("uform").onsubmit=e=>{e.preventDefault();
+ userCall({action:"userSave",old:oldName,name:$("uName").value.trim().toUpperCase(),newPass:$("uPass").value},"บันทึกแล้ว");
+};
+$("uRows").onclick=e=>{
+ const {uedit,udel}=e.target.dataset;
+ if(uedit){oldName=uedit;$("uName").value=uedit;$("uPass").value="";$("uSave").textContent="บันทึกการแก้ไข";$("uMsg").textContent="พิมพ์รหัสผ่านใหม่ของ "+uedit;$("uPass").focus()}
+ if(udel&&confirm("ลบผู้ใช้ "+udel+" ?")) userCall({action:"userDelete",name:udel},"ลบแล้ว");
+};
+
 async function signIn(){
  $("lbtn").disabled=true; $("lerr").textContent="";
  try{
